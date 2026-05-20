@@ -4,37 +4,32 @@
 
 ## Phase 1 — Discovery ✅
 
-Shipped in v0.x.
+Shipped in `0.1.0`.
 
 - `/.well-known/ucp` discovery manifest.
 - Catalog capability (`dev.ucp.shopping.catalog`) — search, lookup, product detail.
-- `CatalogProvider` contract and typed DTOs.
 
-Phase 1 is read-only and unauthenticated — no payment surface — so it is safe to ship
-immediately. It makes a storefront discoverable to AI shopping agents.
+## Phase 2 — Cart & Checkout ✅
 
-## Phase 2 — Cart & Checkout 🗺️
+Shipped in `0.2.0`.
 
-Planned.
-
-- Cart capability (`dev.ucp.shopping.cart`) — basket building.
-- Checkout capability (`dev.ucp.shopping.checkout`) — checkout sessions:
-  `POST /checkout-sessions`, `PUT /checkout-sessions/{id}`, with tax and totals.
+- Cart capability (`dev.ucp.shopping.cart`).
+- Checkout capability (`dev.ucp.shopping.checkout`) — create, retrieve, update,
+  complete and cancel checkout sessions.
 - Discount (`dev.ucp.shopping.discount`) and Fulfillment
   (`dev.ucp.shopping.fulfillment`) extensions.
-- A `CheckoutProvider` contract, mirroring the Phase 1 design.
+- `CartProvider` and `CheckoutProvider` contracts — the host owns persistence and all
+  business logic.
 
 ### The payment hand-off
 
-UCP's native payment flow assumes tokenized, AP2-style payment authorization. Payment
-service providers that do not yet support it can use UCP's **embedded (iframe)
-checkout**: the agent builds the cart through the checkout capability, then hands the
-shopper off to your existing hosted payment page.
+Phase 2 does not capture payment. `CheckoutProvider::complete()` is yours to implement,
+and the recommended path today is the **hosted hand-off**: return a session with a
+`continue_url` pointing at your existing payment page, and the agent sends the shopper
+there. This works with any payment provider — including Turkish PSPs (PayTR, İyzico and
+others) that do not yet speak AP2.
 
-Phase 2 will support this hand-off path, so a store can offer agentic checkout without
-waiting for its PSP to implement AP2.
-
-## Phase 3 — Orders & Payments 🗺️
+## Phase 3 — Orders & Agent Payments 🗺️
 
 Planned.
 
@@ -42,8 +37,8 @@ Planned.
   wired to your domain events.
 - Identity Linking (`dev.ucp.common.identity_linking`) — OAuth 2.0 authorization for an
   agent to act on a user's behalf.
-- AP2 mandates (`dev.ucp.shopping.ap2_mandate`) — cryptographic payment authorization,
-  including signing-key management in the manifest.
+- AP2 mandates (`dev.ucp.shopping.ap2_mandate`) — cryptographic agent-authorized
+  payments, including signing-key management in the manifest.
 
 Phase 3 depends on a payment provider that supports tokenized / AP2 flows, or a global
 PSP integration. Adopt it once that path is available in your market.

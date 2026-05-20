@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tcgunel\Ucp\Tests\Feature;
 
+use Illuminate\Foundation\Application;
+use Tcgunel\Ucp\Tests\FakeCatalogProvider;
 use Tcgunel\Ucp\Tests\TestCase;
 use Tcgunel\Ucp\Ucp;
 
@@ -61,5 +63,26 @@ final class ManifestEndpointTest extends TestCase
         $this->getJson('/.well-known/ucp')
             ->assertOk()
             ->assertJsonPath('organization.name', 'Kuyumcu A');
+    }
+
+    public function test_a_capability_is_advertised_only_when_its_provider_is_configured(): void
+    {
+        $capabilities = $this->getJson('/.well-known/ucp')->json('ucp.capabilities');
+
+        // The catalog provider is configured (see defineEnvironment).
+        $this->assertArrayHasKey('dev.ucp.shopping.catalog', $capabilities);
+
+        // The cart and checkout providers are still their Null defaults.
+        $this->assertArrayNotHasKey('dev.ucp.shopping.cart', $capabilities);
+        $this->assertArrayNotHasKey('dev.ucp.shopping.checkout', $capabilities);
+    }
+
+    /**
+     * @param  Application  $app
+     */
+    protected function defineEnvironment($app): void
+    {
+        // A configured provider makes the catalog capability advertisable.
+        $app['config']->set('ucp.catalog_provider', FakeCatalogProvider::class);
     }
 }

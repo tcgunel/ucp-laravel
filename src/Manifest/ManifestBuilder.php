@@ -6,6 +6,10 @@ namespace Tcgunel\Ucp\Manifest;
 
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Http\Request;
+use Tcgunel\Ucp\Cart\NullCartProvider;
+use Tcgunel\Ucp\Catalog\NullCatalogProvider;
+use Tcgunel\Ucp\Checkout\NullCheckoutProvider;
+use Tcgunel\Ucp\Support\Capability;
 use Tcgunel\Ucp\Ucp;
 
 /**
@@ -13,9 +17,10 @@ use Tcgunel\Ucp\Ucp;
  *
  * The manifest is built from config('ucp') plus the incoming request — the
  * advertised service endpoint is derived from the request host, so multi-
- * domain and multi-tenant applications work with no extra wiring. A resolver
- * registered through {@see Ucp::resolveManifestUsing()} gets the final say,
- * which is the per-tenant customization hook.
+ * domain and multi-tenant applications work with no extra wiring. A capability
+ * is advertised only when its backing provider is configured, so the manifest
+ * never claims a capability the application cannot serve. A resolver
+ * registered through {@see Ucp::resolveManifestUsing()} gets the final say.
  */
 final class ManifestBuilder
 {
@@ -26,12 +31,20 @@ final class ManifestBuilder
      */
     public function build(Request $request): array
     {
+        $ucp = [
+            'version' => $this->version(),
+            'services' => $this->services($request),
+            'capabilities' => $this->capabilities(),
+        ];
+
+        $paymentHandlers = $this->paymentHandlers();
+
+        if ($paymentHandlers !== []) {
+            $ucp['payment_handlers'] = $paymentHandlers;
+        }
+
         $manifest = [
-            'ucp' => [
-                'version' => $this->version(),
-                'services' => $this->services($request),
-                'capabilities' => $this->capabilities(),
-            ],
+            'ucp' => $ucp,
             'signing_keys' => $this->signingKeys(),
         ];
 
@@ -85,7 +98,7 @@ final class ManifestBuilder
     }
 
     /**
-     * @return array<string, list<array<string, string>>>
+     * @return array<string, list<array<string, mixed>>>
      */
     private function capabilities(): array
     {
@@ -102,6 +115,10 @@ final class ManifestBuilder
                 continue;
             }
 
+            if (! $this->isCapabilityActive($identifier)) {
+                continue;
+            }
+
             $entry = ['version' => $this->version()];
 
             foreach (['version', 'spec', 'schema'] as $key) {
@@ -110,10 +127,48 @@ final class ManifestBuilder
                 }
             }
 
+            if (isset($definition['extends'])) {
+                $entry['extends'] = $definition['extends'];
+            }
+
             $capabilities[$identifier] = [$entry];
         }
 
         return $capabilities;
+    }
+
+    /**
+     * Whether a capability's backing provider is configured. Discount and
+     * fulfillment are extensions, so they ride on the cart/checkout providers.
+     */
+    private function isCapabilityActive(string $identifier): bool
+    {
+        return match ($identifier) {
+            Capability::CATALOG => $this->providerConfigured('catalog_provider', NullCatalogProvider::class),
+            Capability::CART => $this->providerConfigured('cart_provider', NullCartProvider::class),
+            Capability::CHECKOUT => $this->providerConfigured('checkout_provider', NullCheckoutProvider::class),
+            Capability::DISCOUNT => $this->providerConfigured('cart_provider', NullCartProvider::class)
+                || $this->providerConfigured('checkout_provider', NullCheckoutProvider::class),
+            Capability::FULFILLMENT => $this->providerConfigured('checkout_provider', NullCheckoutProvider::class),
+            default => true,
+        };
+    }
+
+    private function providerConfigured(string $configKey, string $nullClass): bool
+    {
+        $configured = $this->config->get("ucp.{$configKey}");
+
+        return is_string($configured) && $configured !== $nullClass;
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private function paymentHandlers(): array
+    {
+        $handlers = $this->config->get('ucp.payment_handlers', []);
+
+        return is_array($handlers) ? $handlers : [];
     }
 
     /**

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tcgunel\Ucp\Tests\Unit;
 
+use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 use Tcgunel\Ucp\Manifest\ManifestBuilder;
+use Tcgunel\Ucp\Tests\FakeCatalogProvider;
 use Tcgunel\Ucp\Tests\TestCase;
 
 final class ManifestBuilderTest extends TestCase
@@ -31,6 +33,16 @@ final class ManifestBuilderTest extends TestCase
         );
     }
 
+    public function test_unconfigured_capabilities_are_not_advertised(): void
+    {
+        $manifest = $this->builder()->build(Request::create('https://store.example.com/'));
+
+        // Catalog has a provider; checkout and cart do not.
+        $this->assertArrayHasKey('dev.ucp.shopping.catalog', $manifest['ucp']['capabilities']);
+        $this->assertArrayNotHasKey('dev.ucp.shopping.checkout', $manifest['ucp']['capabilities']);
+        $this->assertArrayNotHasKey('dev.ucp.shopping.cart', $manifest['ucp']['capabilities']);
+    }
+
     public function test_organization_is_omitted_until_a_name_is_configured(): void
     {
         $manifest = $this->builder()->build(Request::create('https://store.example.com/'));
@@ -40,6 +52,14 @@ final class ManifestBuilderTest extends TestCase
 
         $manifest = $this->builder()->build(Request::create('https://store.example.com/'));
         $this->assertSame('Kuyumcu A', $manifest['organization']['name']);
+    }
+
+    /**
+     * @param  Application  $app
+     */
+    protected function defineEnvironment($app): void
+    {
+        $app['config']->set('ucp.catalog_provider', FakeCatalogProvider::class);
     }
 
     private function builder(): ManifestBuilder

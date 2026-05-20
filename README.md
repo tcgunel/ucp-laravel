@@ -12,33 +12,33 @@ Google in January 2026 and developed with Shopify, Etsy, Wayfair, Target and Wal
 that lets AI agents (Google AI Mode, Gemini, and others) discover and buy from a store
 programmatically.
 
-`ucp-laravel` makes your application **UCP-discoverable**. You implement a single
-contract that maps your products onto the UCP catalog schema; the package serves the
-discovery manifest, the catalog endpoints, validation, and the response envelopes.
+`ucp-laravel` makes your application **UCP-native**. You implement small per-capability
+contracts that map your products and orders onto the UCP schema; the package serves the
+discovery manifest, the capability endpoints, validation, and the response envelopes.
 
 ---
 
-## Scope — Phase 1: Discovery
-
-UCP spans the whole purchase journey. This package is delivered in phases; **v0.x ships
-Phase 1 — Discovery**:
+## Capabilities
 
 | Capability | UCP identifier | Status |
 |------------|----------------|--------|
 | Discovery manifest | `/.well-known/ucp` | ✅ Shipped |
 | Catalog — search / lookup / detail | `dev.ucp.shopping.catalog` | ✅ Shipped |
-| Cart | `dev.ucp.shopping.cart` | 🗺️ [Roadmap](docs/roadmap.md) |
-| Checkout | `dev.ucp.shopping.checkout` | 🗺️ [Roadmap](docs/roadmap.md) |
+| Cart | `dev.ucp.shopping.cart` | ✅ Shipped |
+| Checkout | `dev.ucp.shopping.checkout` | ✅ Shipped |
+| Discount | `dev.ucp.shopping.discount` | ✅ Shipped |
+| Fulfillment | `dev.ucp.shopping.fulfillment` | ✅ Shipped |
 | Order webhooks | `dev.ucp.shopping.order` | 🗺️ [Roadmap](docs/roadmap.md) |
-| Payments (AP2) | `dev.ucp.shopping.ap2_mandate` | 🗺️ [Roadmap](docs/roadmap.md) |
+| Agent payments (AP2) | `dev.ucp.shopping.ap2_mandate` | 🗺️ [Roadmap](docs/roadmap.md) |
 
-Phase 1 is **read-only and unauthenticated** — there is no payment surface, so it is
-safe to ship today. It targets UCP specification version **`2026-04-08`**.
+The package **never captures payment itself** — checkout completion is delegated to your
+`CheckoutProvider`, which can hand off to a hosted payment page (`continue_url`) or, once
+the AP2 extension lands, accept agent-authorized payments. It targets UCP specification
+version **`2026-04-08`**.
 
 > **Spec note.** UCP is young and its schemas are still moving. This package mirrors the
 > `2026-04-08` revision; treat the JSON shapes as a faithful implementation, not a frozen
-> guarantee. See [docs/manifest-reference.md](docs/manifest-reference.md) and verify
-> against [ucp.dev](https://ucp.dev) before going to production.
+> guarantee. Verify against [ucp.dev](https://ucp.dev) before going to production.
 
 ---
 
@@ -56,8 +56,7 @@ composer require tcgunel/ucp-laravel
 ```
 
 While the package is consumed privately across projects, add it as a path or VCS
-repository in the host app's `composer.json` — see
-[docs/installation.md](docs/installation.md).
+repository — see [docs/installation.md](docs/installation.md).
 
 Publish the config file (optional — the package works with sensible defaults):
 
@@ -65,16 +64,14 @@ Publish the config file (optional — the package works with sensible defaults):
 php artisan vendor:publish --tag=ucp-config
 ```
 
-The service provider is auto-discovered. Out of the box the UCP endpoints are live and
-respond with empty result sets until you supply a catalog provider.
+The service provider is auto-discovered. Out of the box the UCP routes are live; each
+capability stays dormant — and unadvertised in the manifest — until you configure its
+provider.
 
 ## Quick start
 
-### 1. Implement the catalog provider
-
-`CatalogProvider` is the **single integration surface**. It is resolved from the
-container, so it may type-hint your repositories, the current tenant, a search client —
-whatever you need.
+Each capability is one contract. Start with **Catalog** — it is read-only and the
+fastest to ship:
 
 ```php
 namespace App\Ucp;
@@ -96,20 +93,15 @@ final class EloquentCatalogProvider implements CatalogProvider
     {
         $listings = Listing::query()
             ->when($query->hasQuery(), fn ($q) => $q->where('name', 'like', "%{$query->query}%"))
-            ->when($query->categories !== [], fn ($q) => $q->whereIn('category', $query->categories))
             ->limit($query->pagination->limit)
             ->get();
 
-        return new SearchResult(
-            products: $listings->map($this->toUcpProduct(...))->all(),
-        );
+        return new SearchResult(products: $listings->map($this->toUcpProduct(...))->all());
     }
 
     public function lookup(array $ids, RequestContext $context): array
     {
-        return Listing::query()->findMany($ids)
-            ->map($this->toUcpProduct(...))
-            ->all();
+        return Listing::query()->findMany($ids)->map($this->toUcpProduct(...))->all();
     }
 
     public function product(string $id, array $selected, array $preferences, RequestContext $context): ?Product
@@ -121,7 +113,6 @@ final class EloquentCatalogProvider implements CatalogProvider
 
     private function toUcpProduct(Listing $listing): Product
     {
-        // UCP money is an integer in the currency's minor units (kuruş for TRY).
         $price = new Money((int) $listing->price_in_kurus, 'TRY');
 
         return new Product(
@@ -139,69 +130,35 @@ final class EloquentCatalogProvider implements CatalogProvider
                         : Availability::outOfStock(),
                 ),
             ],
-            url: route('shop.product', $listing),
         );
     }
 }
 ```
 
-### 2. Register it
-
-In `config/ucp.php`:
+Register it:
 
 ```php
+// config/ucp.php
 'catalog_provider' => \App\Ucp\EloquentCatalogProvider::class,
 ```
 
-That is the whole integration. Your store is now UCP-discoverable.
+**Cart and checkout** work the same way — implement `CartProvider` and
+`CheckoutProvider`, register them under `cart_provider` / `checkout_provider`. See
+[docs/checkout-provider.md](docs/checkout-provider.md).
 
 ## Endpoints
 
-| Method & path | Capability | Purpose |
-|---------------|------------|---------|
-| `GET /.well-known/ucp` | discovery | The capability manifest agents fetch first |
-| `POST /catalog/search` | `…catalog.search` | Free-text + filtered product search |
-| `POST /catalog/lookup` | `…catalog.lookup` | Resolve products by id |
-| `POST /catalog/product` | `…catalog` | Full product detail with variant narrowing |
+| Method & path | Capability |
+|---------------|------------|
+| `GET /.well-known/ucp` | discovery manifest |
+| `POST /catalog/search` · `/catalog/lookup` · `/catalog/product` | Catalog |
+| `POST /carts` · `GET·PUT /carts/{id}` · `POST /carts/{id}/cancel` | Cart |
+| `POST /checkout-sessions` · `GET·PUT /checkout-sessions/{id}` | Checkout |
+| `POST /checkout-sessions/{id}/complete` · `/cancel` | Checkout |
 
-### Example
-
-```http
-POST /catalog/search
-Content-Type: application/json
-
-{ "query": "altın alyans", "pagination": { "limit": 20 } }
-```
-
-```json
-{
-  "ucp": {
-    "version": "2026-04-08",
-    "capabilities": { "dev.ucp.shopping.catalog.search": [{ "version": "2026-04-08" }] }
-  },
-  "products": [
-    {
-      "id": "ring-001",
-      "title": "Altın Alyans 22 Ayar",
-      "description": "22 ayar Cumhuriyet altını alyans.",
-      "price_range": {
-        "min": { "amount": 149900, "currency": "TRY" },
-        "max": { "amount": 149900, "currency": "TRY" }
-      },
-      "variants": [
-        {
-          "id": "ring-001-54",
-          "title": "54 mm",
-          "price": { "amount": 149900, "currency": "TRY" },
-          "availability": { "state": "in_stock", "quantity": 7 },
-          "sku": "ALY-22-54"
-        }
-      ]
-    }
-  ],
-  "pagination": { "cursor": null, "has_next_page": false }
-}
-```
+Catalog requests reject malformed input with `422`. For cart and checkout, **business
+outcomes return `200` with a `messages[]` array** — the UCP convention — while only
+protocol-level problems use HTTP error statuses.
 
 ## How it works
 
@@ -209,29 +166,34 @@ Content-Type: application/json
    AI shopping agent
           │
           ├── GET /.well-known/ucp ──► ManifestController ──► ManifestBuilder
-          │                                                   (config + per-request resolver)
+          │                                                   (advertises only
+          │                                                    configured capabilities)
           │
-          └── POST /catalog/* ───────► CatalogController ───► CatalogProvider  ← YOUR CODE
-                                       (validate → DTO)        (your DB / search engine)
+          └── POST /catalog/* · /carts/* · /checkout-sessions/* ──► capability controller
+                                       (validate → DTO)              │
+                                                                     ▼
+                                              CatalogProvider · CartProvider · CheckoutProvider
+                                                              ← YOUR CODE (your DB / orders)
 ```
 
 The package owns the protocol — routing, the manifest, request validation, the `ucp`
-response envelope, the catalog JSON schema. Your application owns the data, through one
-contract. Controllers stay thin; DTOs are immutable; the provider is an interface — so a
-second product source (a different model, a search service) is a drop-in replacement.
+response envelope, the JSON schema. Your application owns the data and the business
+logic, through small contracts. Controllers stay thin; DTOs are immutable; every
+capability is an interface — so a different product source or order backend is a
+drop-in replacement.
 
 ## Configuration
 
-`config/ucp.php` covers the spec version, the catalog provider, route prefix / domain /
-middleware, manifest caching, advertised capabilities and signing keys. Every key is
-documented inline and in [docs/configuration.md](docs/configuration.md).
+`config/ucp.php` covers the spec version, the per-capability providers, route prefix /
+domain / middleware, manifest caching, advertised capabilities, payment handlers and
+signing keys. Every key is documented inline and in
+[docs/configuration.md](docs/configuration.md).
 
 ## Multi-tenancy
 
 The package is built for multi-tenant SaaS. Endpoint URLs in the manifest follow the
-**request host**, so per-tenant domains work with zero extra wiring. For a distinct
-catalog and manifest per tenant, see [docs/multi-tenancy.md](docs/multi-tenancy.md) —
-it covers tenant-scoped route registration and the `Ucp::resolveManifestUsing()` hook.
+request host, so per-tenant domains work with zero extra wiring. For a distinct catalog,
+cart, checkout and manifest per tenant, see [docs/multi-tenancy.md](docs/multi-tenancy.md).
 
 ## The UCP-Agent middleware
 
@@ -260,9 +222,8 @@ no host application is required.
 
 ## Roadmap
 
-Phase 2 (checkout) and Phase 3 (orders + AP2 payments) are mapped out in
-[docs/roadmap.md](docs/roadmap.md), including the iframe checkout fallback for payment
-service providers that do not yet speak AP2.
+Phase 3 — order lifecycle webhooks, OAuth 2.0 identity linking, and AP2 agent-authorized
+payments — is mapped out in [docs/roadmap.md](docs/roadmap.md).
 
 ## Documentation
 
@@ -270,10 +231,11 @@ service providers that do not yet speak AP2.
 |-------|----------|
 | [Installation](docs/installation.md) | Composer setup, publishing, what gets registered |
 | [Configuration](docs/configuration.md) | Every `config/ucp.php` key |
-| [Catalog provider](docs/catalog-provider.md) | The contract, the DTOs, money precision |
-| [Multi-tenancy](docs/multi-tenancy.md) | Per-tenant manifests and catalogs |
+| [Catalog provider](docs/catalog-provider.md) | The catalog contract, the DTOs, money precision |
+| [Cart & checkout providers](docs/checkout-provider.md) | The session contracts, lifecycle, discounts, fulfilment, payment |
+| [Multi-tenancy](docs/multi-tenancy.md) | Per-tenant manifests and capabilities |
 | [Manifest reference](docs/manifest-reference.md) | The `/.well-known/ucp` JSON structure |
-| [Roadmap](docs/roadmap.md) | Phases 2 and 3 |
+| [Roadmap](docs/roadmap.md) | Phase 3 |
 
 ## Contributing
 

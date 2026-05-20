@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use Tcgunel\Ucp\Http\Controllers\CartController;
 use Tcgunel\Ucp\Http\Controllers\CatalogController;
+use Tcgunel\Ucp\Http\Controllers\CheckoutController;
 use Tcgunel\Ucp\Http\Controllers\ManifestController;
 
 /*
@@ -17,7 +19,7 @@ use Tcgunel\Ucp\Http\Controllers\ManifestController;
 | that flag to false and `require` this file inside your own tenant route
 | group — see docs/multi-tenancy.md.
 |
-| The configured middleware applies to BOTH the manifest and the catalog
+| The configured middleware applies to BOTH the manifest and the capability
 | endpoints, so adding tenancy-initialization middleware here is enough to
 | make the whole UCP surface tenant-aware. Keep the manifest publicly
 | reachable: do not place authentication middleware in `ucp.route.middleware`.
@@ -43,10 +45,23 @@ $group->group(function () use ($prefix): void {
     // Discovery manifest — fixed well-known path, never prefixed.
     Route::get('.well-known/ucp', ManifestController::class)->name('manifest');
 
-    // Catalog capability — dev.ucp.shopping.catalog.
     Route::prefix($prefix)->group(function (): void {
+        // Catalog capability — dev.ucp.shopping.catalog.
         Route::post('catalog/search', [CatalogController::class, 'search'])->name('catalog.search');
         Route::post('catalog/lookup', [CatalogController::class, 'lookup'])->name('catalog.lookup');
         Route::post('catalog/product', [CatalogController::class, 'product'])->name('catalog.product');
+
+        // Cart capability — dev.ucp.shopping.cart.
+        Route::post('carts', [CartController::class, 'store'])->name('cart.store');
+        Route::get('carts/{id}', [CartController::class, 'show'])->name('cart.show');
+        Route::put('carts/{id}', [CartController::class, 'update'])->name('cart.update');
+        Route::post('carts/{id}/cancel', [CartController::class, 'cancel'])->name('cart.cancel');
+
+        // Checkout capability — dev.ucp.shopping.checkout.
+        Route::post('checkout-sessions', [CheckoutController::class, 'store'])->name('checkout.store');
+        Route::get('checkout-sessions/{id}', [CheckoutController::class, 'show'])->name('checkout.show');
+        Route::put('checkout-sessions/{id}', [CheckoutController::class, 'update'])->name('checkout.update');
+        Route::post('checkout-sessions/{id}/complete', [CheckoutController::class, 'complete'])->name('checkout.complete');
+        Route::post('checkout-sessions/{id}/cancel', [CheckoutController::class, 'cancel'])->name('checkout.cancel');
     });
 });

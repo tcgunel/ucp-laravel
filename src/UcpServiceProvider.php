@@ -6,7 +6,9 @@ namespace Tcgunel\Ucp;
 
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
+use Tcgunel\Ucp\Contracts\CartProvider;
 use Tcgunel\Ucp\Contracts\CatalogProvider;
+use Tcgunel\Ucp\Contracts\CheckoutProvider;
 use Tcgunel\Ucp\Exceptions\UcpException;
 use Tcgunel\Ucp\Manifest\ManifestBuilder;
 
@@ -18,13 +20,33 @@ final class UcpServiceProvider extends ServiceProvider
 
         $this->app->singleton(ManifestBuilder::class);
 
-        // Resolve the host application's catalog provider from config. A host
-        // may also bind the CatalogProvider contract directly to override this.
+        // Each capability contract resolves to the host-configured provider.
+        // A host may also bind a contract directly to override these.
         $this->app->bind(CatalogProvider::class, static function (Application $app): CatalogProvider {
             $class = config('ucp.catalog_provider');
 
             if (! is_string($class) || ! is_a($class, CatalogProvider::class, true)) {
-                throw UcpException::invalidCatalogProvider($class);
+                throw UcpException::invalidProvider('catalog_provider', CatalogProvider::class, $class);
+            }
+
+            return $app->make($class);
+        });
+
+        $this->app->bind(CartProvider::class, static function (Application $app): CartProvider {
+            $class = config('ucp.cart_provider');
+
+            if (! is_string($class) || ! is_a($class, CartProvider::class, true)) {
+                throw UcpException::invalidProvider('cart_provider', CartProvider::class, $class);
+            }
+
+            return $app->make($class);
+        });
+
+        $this->app->bind(CheckoutProvider::class, static function (Application $app): CheckoutProvider {
+            $class = config('ucp.checkout_provider');
+
+            if (! is_string($class) || ! is_a($class, CheckoutProvider::class, true)) {
+                throw UcpException::invalidProvider('checkout_provider', CheckoutProvider::class, $class);
             }
 
             return $app->make($class);

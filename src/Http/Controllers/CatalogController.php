@@ -22,12 +22,14 @@ use Tcgunel\Ucp\Support\Envelope;
  * contract — all product data and business logic live in the provider the
  * host application supplies.
  */
-final class CatalogController
+final class CatalogController extends UcpController
 {
     public function __construct(
         private readonly CatalogProvider $catalog,
-        private readonly Config $config,
-    ) {}
+        Config $config,
+    ) {
+        parent::__construct($config);
+    }
 
     public function search(SearchRequest $request): JsonResponse
     {
@@ -89,20 +91,5 @@ final class CatalogController
             static fn (Product $product): array => $product->toArray(),
             $products,
         );
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    private function respond(array $payload, int $status = 200): JsonResponse
-    {
-        return response()->json($payload, $status, [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    }
-
-    private function version(): string
-    {
-        $version = $this->config->get('ucp.version', '2026-04-08');
-
-        return is_string($version) ? $version : '2026-04-08';
     }
 }

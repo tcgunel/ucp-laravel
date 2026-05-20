@@ -16,30 +16,39 @@ The UCP specification revision the package targets. UCP uses calendar versioning
 (`YYYY-MM-DD`). It is echoed in the discovery manifest and in the `ucp` envelope of
 every response. Verify against [ucp.dev](https://ucp.dev) before pinning a newer value.
 
-## `catalog_provider`
+## Providers
 
-- **Type:** `class-string` — **Default:** `NullCatalogProvider::class`
+- **Types:** `class-string` each
 
-The class that maps your products onto the UCP catalog schema. It **must** implement
-`Tcgunel\Ucp\Contracts\CatalogProvider`. The default returns empty results so the
-package is safe to install before you wire it up. See
-[catalog-provider.md](catalog-provider.md).
+The classes that back each UCP capability. Each must implement the matching contract in
+`Tcgunel\Ucp\Contracts`.
+
+| Key | Contract | Guide |
+|-----|----------|-------|
+| `catalog_provider` | `CatalogProvider` | [catalog-provider.md](catalog-provider.md) |
+| `cart_provider` | `CartProvider` | [checkout-provider.md](checkout-provider.md) |
+| `checkout_provider` | `CheckoutProvider` | [checkout-provider.md](checkout-provider.md) |
 
 ```php
-'catalog_provider' => \App\Ucp\EloquentCatalogProvider::class,
+'catalog_provider'  => \App\Ucp\EloquentCatalogProvider::class,
+'cart_provider'     => \App\Ucp\EloquentCartProvider::class,
+'checkout_provider' => \App\Ucp\EloquentCheckoutProvider::class,
 ```
 
-A misconfigured value throws `Tcgunel\Ucp\Exceptions\UcpException` with a clear message
-the first time the catalog is hit.
+Each defaults to an inert `Null*` provider. A capability whose provider is still its
+`Null*` default is **not advertised** in the discovery manifest, so the package is safe
+to install before you wire each capability up. A misconfigured value (a class that does
+not implement the contract) throws `Tcgunel\Ucp\Exceptions\UcpException` with a clear
+message the first time that capability is resolved.
 
 ## `route`
 
 | Key | Type | Default | Purpose |
 |-----|------|---------|---------|
 | `route.register` | `bool` | `true` | Register the UCP routes automatically. Set `false` to mount them yourself — see [multi-tenancy.md](multi-tenancy.md). |
-| `route.prefix` | `string` | `''` (`UCP_ROUTE_PREFIX`) | Path prefix for the **catalog** endpoints. The manifest is always at `/.well-known/ucp`. |
+| `route.prefix` | `string` | `''` (`UCP_ROUTE_PREFIX`) | Path prefix for the capability endpoints. The manifest is always at `/.well-known/ucp`. |
 | `route.domain` | `?string` | `null` (`UCP_ROUTE_DOMAIN`) | Optional domain constraint for all UCP routes. |
-| `route.middleware` | `array` | `['api']` | Middleware applied to **both** the manifest and the catalog endpoints. |
+| `route.middleware` | `array` | `['api']` | Middleware applied to **both** the manifest and the capability endpoints. |
 
 > The middleware stack covers the manifest too, so adding tenancy-initialization
 > middleware here makes the whole UCP surface tenant-aware. Do **not** add
@@ -66,18 +75,35 @@ host, so multi-domain and multi-tenant apps need no extra wiring.
 
 ## `capabilities`
 
-The capabilities advertised in the manifest. Phase 1 ships the Catalog capability. Each
-entry publishes its `spec` and `schema` URL so agents can negotiate versions.
+The capabilities the package can serve — `catalog`, `cart`, `checkout`, `discount` and
+`fulfillment`. Each entry publishes its `spec` and `schema` URL (and, for the
+extensions, an `extends` reference) so agents can negotiate versions.
+
+A capability is advertised in the manifest **only when its backing provider is
+configured** (discount and fulfillment ride on the cart/checkout providers). Remove an
+entry to suppress it entirely, regardless of provider state.
+
+## `payment_handlers`
+
+- **Type:** `array` — **Default:** `[]`
+
+Payment handlers advertised in the manifest so agents know how payment instruments are
+collected (Google Pay, a hosted card form, and so on). Keyed by handler name; each
+value is a list of declarations:
 
 ```php
-'capabilities' => [
-    \Tcgunel\Ucp\Support\Capability::CATALOG => [
+'payment_handlers' => [
+    'google_pay' => [[
+        'id'      => 'gpay_default',
         'version' => '2026-04-08',
-        'spec'    => 'https://ucp.dev/2026-04-08/specification/catalog/',
-        'schema'  => 'https://ucp.dev/2026-04-08/schemas/shopping/catalog.json',
-    ],
+        'spec'    => 'https://ucp.dev/2026-04-08/specification/payment/',
+        'config'  => [/* handler-specific config */],
+    ]],
 ],
 ```
+
+Leave empty until you ship checkout completion. See [roadmap.md](roadmap.md) for the
+AP2 vs. hosted hand-off discussion.
 
 ## `organization`
 
@@ -93,5 +119,5 @@ so the default manifest stays strictly minimal.
 - **Type:** `array` — **Default:** `[]`
 
 Public keys (JWK, EC P-256) agents use to verify signed messages from your server.
-Required once you ship write capabilities (checkout, order webhooks) — **not** required
-for the read-only Phase 1 catalog. See [manifest-reference.md](manifest-reference.md).
+Recommended once you ship checkout completion and order webhooks. See
+[manifest-reference.md](manifest-reference.md).
