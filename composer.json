@@ -1,0 +1,67 @@
+{
+    "name": "tcgunel/ucp-laravel",
+    "description": "Universal Commerce Protocol (UCP) for Laravel — expose your storefront to AI shopping agents.",
+    "keywords": [
+        "laravel",
+        "ucp",
+        "universal-commerce-protocol",
+        "agentic-commerce",
+        "ai-shopping",
+        "google-ucp"
+    ],
+    "homepage": "https://github.com/tcgunel/ucp-laravel",
+    "license": "MIT",
+    "type": "library",
+    "authors": [
+        {
+            "name": "Tolga Can Günel",
+            "email": "tlgcngnl@gmail.com"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "illuminate/contracts": "^11.0 || ^12.0 || ^13.0",
+        "illuminate/http": "^11.0 || ^12.0 || ^13.0",
+        "illuminate/routing": "^11.0 || ^12.0 || ^13.0",
+        "illuminate/support": "^11.0 || ^12.0 || ^13.0"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.0",
+        "laravel/pint": "^1.20",
+        "orchestra/testbench": "^9.0 || ^10.0 || ^11.0",
+        "phpunit/phpunit": "^11.0 || ^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Tcgunel\\Ucp\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tcgunel\\Ucp\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Tcgunel\\Ucp\\UcpServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "analyse": "vendor/bin/phpstan analyse --memory-limit=512M",
+        "format": "vendor/bin/pint",
+        "lint": "vendor/bin/pint --test",
+        "test": "vendor/bin/phpunit",
+        "check": [
+            "@lint",
+            "@analyse",
+            "@test"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
