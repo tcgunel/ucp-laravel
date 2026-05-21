@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-05-21
+
+Phase 3 — Order, Identity Linking & AP2 Mandates.
+
+### Added
+
+- Order capability (`dev.ucp.shopping.order`): `GET /orders/{id}` backed by the
+  `OrderProvider` contract, and `OrderWebhookDispatcher` for pushing signed
+  order-lifecycle webhooks to the platform.
+- Identity Linking capability (`dev.ucp.common.identity_linking`): the OAuth 2.0
+  discovery documents at `/.well-known/oauth-authorization-server` and
+  `/.well-known/oauth-protected-resource`, backed by the `IdentityLinkProvider`
+  contract. The OAuth server itself stays in the host application.
+- AP2 Mandates extension (`dev.ucp.shopping.ap2_mandate`): the `Ap2` checkout block
+  and a `MessageSigner` contract for ES256 signing and verification.
+- `OrderLineItemStatus` enum and the DTOs `Order`, `OrderLineItem`,
+  `AuthorizationServerMetadata`, `ProtectedResourceMetadata`, `Ap2`.
+- `order_provider`, `identity_provider` and `message_signer` config keys, plus the
+  `order` and `identity` config blocks.
+
+### Changed
+
+- `CheckoutSession` carries an optional `ap2` block; `PaymentSelection` carries the
+  AP2 `checkout_mandate`.
+- The `Order` DTO is now the full Order-capability object (`checkout_id`,
+  `permalink_url`, line items, totals) — previously a lightweight reference.
+
 ## [0.2.0] - 2026-05-21
 
 Phase 2 — Cart & Checkout.
@@ -52,6 +79,7 @@ Initial release — **Phase 1: Discovery**.
 - `UcpAgent` middleware — parses the `UCP-Agent` request header (RFC 8941).
 - Targets UCP specification version `2026-04-08`.
 
-[Unreleased]: https://github.com/tcgunel/ucp-laravel/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/tcgunel/ucp-laravel/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/tcgunel/ucp-laravel/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/tcgunel/ucp-laravel/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/tcgunel/ucp-laravel/releases/tag/v0.1.0

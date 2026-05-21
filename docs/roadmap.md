@@ -1,54 +1,37 @@
 # Roadmap
 
-`ucp-laravel` is delivered in phases. Each phase is independently useful and shippable.
+`ucp-laravel` was delivered in three phases. As of `0.3.0` it implements the full UCP
+`2026-04-08` shopping capability surface over the REST binding.
 
-## Phase 1 — Discovery ✅
+## Phase 1 — Discovery ✅ (`0.1.0`)
 
-Shipped in `0.1.0`.
+The `/.well-known/ucp` discovery manifest and the Catalog capability.
 
-- `/.well-known/ucp` discovery manifest.
-- Catalog capability (`dev.ucp.shopping.catalog`) — search, lookup, product detail.
+## Phase 2 — Cart & Checkout ✅ (`0.2.0`)
 
-## Phase 2 — Cart & Checkout ✅
+The Cart and Checkout capabilities, with the Discount and Fulfillment extensions.
 
-Shipped in `0.2.0`.
+## Phase 3 — Order, Identity & Payments ✅ (`0.3.0`)
 
-- Cart capability (`dev.ucp.shopping.cart`).
-- Checkout capability (`dev.ucp.shopping.checkout`) — create, retrieve, update,
-  complete and cancel checkout sessions.
-- Discount (`dev.ucp.shopping.discount`) and Fulfillment
-  (`dev.ucp.shopping.fulfillment`) extensions.
-- `CartProvider` and `CheckoutProvider` contracts — the host owns persistence and all
-  business logic.
+- Order capability — `GET /orders/{id}` and signed order-lifecycle webhooks.
+- Identity Linking — the OAuth 2.0 discovery documents. The OAuth server itself stays
+  in the host application (e.g. Laravel Passport).
+- AP2 Mandates extension — the `ap2` checkout block and the `MessageSigner` contract.
 
-### The payment hand-off
+## Beyond 0.3 🗺️
 
-Phase 2 does not capture payment. `CheckoutProvider::complete()` is yours to implement,
-and the recommended path today is the **hosted hand-off**: return a session with a
-`continue_url` pointing at your existing payment page, and the agent sends the shopper
-there. This works with any payment provider — including Turkish PSPs (PayTR, İyzico and
-others) that do not yet speak AP2.
-
-## Phase 3 — Orders & Agent Payments 🗺️
-
-Planned.
-
-- Order capability (`dev.ucp.shopping.order`) — webhook-based order lifecycle updates,
-  wired to your domain events.
-- Identity Linking (`dev.ucp.common.identity_linking`) — OAuth 2.0 authorization for an
-  agent to act on a user's behalf.
-- AP2 mandates (`dev.ucp.shopping.ap2_mandate`) — cryptographic agent-authorized
-  payments, including signing-key management in the manifest.
-
-Phase 3 depends on a payment provider that supports tokenized / AP2 flows, or a global
-PSP integration. Adopt it once that path is available in your market.
+- **Transport bindings.** The package implements the UCP REST binding. The MCP and A2A
+  bindings of the same capabilities are candidates for a future release.
+- **Reference implementations.** Optional, separately-installable helpers — an
+  openssl-backed `MessageSigner`, a Passport-backed `IdentityLinkProvider` — so common
+  setups need no host crypto or OAuth glue code.
+- **Specification tracking.** See below.
 
 ## Versioning
 
 The package follows [Semantic Versioning](https://semver.org). Until `1.0.0` the API
 may change between minor versions as the UCP specification settles. The targeted UCP
-spec revision is recorded in `config('ucp.version')` and the
-[CHANGELOG](../CHANGELOG.md).
+spec revision is recorded in `config('ucp.version')` and the [CHANGELOG](../CHANGELOG.md).
 
 ## Specification tracking
 

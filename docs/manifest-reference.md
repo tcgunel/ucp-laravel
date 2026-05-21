@@ -36,14 +36,6 @@ providers configured:
           "spec": "https://ucp.dev/2026-04-08/specification/checkout/",
           "schema": "https://ucp.dev/2026-04-08/schemas/shopping/checkout.json"
         }
-      ],
-      "dev.ucp.shopping.fulfillment": [
-        {
-          "version": "2026-04-08",
-          "spec": "https://ucp.dev/2026-04-08/specification/fulfillment/",
-          "schema": "https://ucp.dev/2026-04-08/schemas/shopping/fulfillment.json",
-          "extends": "dev.ucp.shopping.checkout"
-        }
       ]
     }
   },
@@ -65,9 +57,11 @@ endpoint paths are relative to `endpoint`.
 
 ### `ucp.capabilities`
 
-A map of capability identifier → declarations, built from `config('ucp.capabilities')`.
-Each declaration publishes the capability `version`, `spec` URL and `schema` URL;
-extension capabilities (discount, fulfillment) also carry an `extends` reference.
+A map of capability identifier → declarations, built from `config('ucp.capabilities')` —
+`catalog`, `cart`, `checkout`, `discount`, `fulfillment`, `order`, `identity_linking`
+and `ap2_mandate`. Each declaration publishes the capability `version`, `spec` URL and
+`schema` URL; extension capabilities (discount, fulfillment, ap2_mandate) also carry an
+`extends` reference.
 
 A capability is included **only when its backing provider is configured** — see
 [configuration.md](configuration.md#providers). With no providers configured,
@@ -82,7 +76,8 @@ collect payment instruments (Google Pay, a hosted card form, …), keyed by hand
 ### `signing_keys`
 
 An array of public keys in JWK form (EC, P-256) that agents use to verify signed
-messages from your server:
+messages from your server — order webhooks (RFC 9421) and AP2 merchant authorizations
+(JWS):
 
 ```json
 {
@@ -91,8 +86,8 @@ messages from your server:
 }
 ```
 
-Empty by default. Populate it via `config('ucp.signing_keys')` once you ship checkout
-completion and order webhooks.
+Empty by default. Populate it via `config('ucp.signing_keys')` once you ship the Order
+or AP2 capabilities.
 
 ### `organization` (optional)
 
@@ -105,6 +100,16 @@ Emitted only when `config('ucp.organization.name')` is set:
 The core `2026-04-08` manifest is `ucp` + `signing_keys`. `organization` is
 supplementary metadata that some agent crawlers also read — keep it `null` for a
 strictly minimal manifest.
+
+## Related well-known documents
+
+Identity Linking publishes two further discovery documents at fixed well-known paths,
+served independently of this manifest:
+
+- `/.well-known/oauth-authorization-server` — OAuth 2.0 authorization server metadata.
+- `/.well-known/oauth-protected-resource` — OAuth 2.0 protected resource metadata.
+
+See [order-and-identity.md](order-and-identity.md).
 
 ## HTTP headers
 

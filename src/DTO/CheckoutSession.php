@@ -10,8 +10,8 @@ use Tcgunel\Ucp\Support\Arr;
 /**
  * A UCP checkout session — a basket with purchase intent, progressing
  * through its status lifecycle towards a completed order. Maps onto the
- * dev.ucp.shopping.checkout schema, with the discount, fulfillment and
- * payment blocks contributed by their extensions.
+ * dev.ucp.shopping.checkout schema, with the discount, fulfillment, payment
+ * and AP2 blocks contributed by their extensions.
  */
 final readonly class CheckoutSession
 {
@@ -36,6 +36,7 @@ final readonly class CheckoutSession
         public ?string $continueUrl = null,
         public ?string $expiresAt = null,
         public ?Order $order = null,
+        public ?Ap2 $ap2 = null,
     ) {}
 
     /**
@@ -70,6 +71,7 @@ final readonly class CheckoutSession
             'continue_url' => $this->continueUrl,
             'expires_at' => $this->expiresAt,
             'order' => $this->order?->toArray(),
+            'ap2' => $this->ap2?->toArray(),
         ]);
     }
 }

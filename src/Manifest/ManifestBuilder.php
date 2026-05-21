@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
 use Tcgunel\Ucp\Cart\NullCartProvider;
 use Tcgunel\Ucp\Catalog\NullCatalogProvider;
 use Tcgunel\Ucp\Checkout\NullCheckoutProvider;
+use Tcgunel\Ucp\Order\NullOrderProvider;
+use Tcgunel\Ucp\Signing\NullMessageSigner;
 use Tcgunel\Ucp\Support\Capability;
 use Tcgunel\Ucp\Ucp;
 
@@ -139,7 +141,8 @@ final class ManifestBuilder
 
     /**
      * Whether a capability's backing provider is configured. Discount and
-     * fulfillment are extensions, so they ride on the cart/checkout providers.
+     * fulfillment ride on the cart/checkout providers; ap2_mandate rides on
+     * the message signer; identity linking is gated on its issuer.
      */
     private function isCapabilityActive(string $identifier): bool
     {
@@ -150,6 +153,10 @@ final class ManifestBuilder
             Capability::DISCOUNT => $this->providerConfigured('cart_provider', NullCartProvider::class)
                 || $this->providerConfigured('checkout_provider', NullCheckoutProvider::class),
             Capability::FULFILLMENT => $this->providerConfigured('checkout_provider', NullCheckoutProvider::class),
+            Capability::ORDER => $this->providerConfigured('order_provider', NullOrderProvider::class),
+            Capability::IDENTITY_LINKING => $this->identityConfigured(),
+            Capability::AP2_MANDATE => $this->providerConfigured('checkout_provider', NullCheckoutProvider::class)
+                && $this->providerConfigured('message_signer', NullMessageSigner::class),
             default => true,
         };
     }
@@ -159,6 +166,13 @@ final class ManifestBuilder
         $configured = $this->config->get("ucp.{$configKey}");
 
         return is_string($configured) && $configured !== $nullClass;
+    }
+
+    private function identityConfigured(): bool
+    {
+        $issuer = $this->config->get('ucp.identity.issuer');
+
+        return is_string($issuer) && $issuer !== '';
     }
 
     /**

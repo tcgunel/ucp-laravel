@@ -7,15 +7,24 @@ namespace Tcgunel\Ucp\DTO;
 use Tcgunel\Ucp\Support\Arr;
 
 /**
- * A reference to the order produced when a checkout session is completed.
- * Present on the session's `order` field once `status` is `completed`.
+ * A completed order — the result of a checkout session. Maps onto the
+ * dev.ucp.shopping.order schema. Returned by `GET /orders/{id}` and pushed to
+ * agents as order-lifecycle webhooks.
  */
 final readonly class Order
 {
+    /**
+     * @param  list<OrderLineItem>  $lineItems
+     * @param  list<Total>  $totals
+     */
     public function __construct(
         public string $id,
-        public ?string $status = null,
-        public ?string $url = null,
+        public string $checkoutId,
+        public string $permalinkUrl,
+        public string $currency,
+        public array $lineItems = [],
+        public array $totals = [],
+        public ?Fulfillment $fulfillment = null,
     ) {}
 
     /**
@@ -25,8 +34,18 @@ final readonly class Order
     {
         return Arr::pruneNull([
             'id' => $this->id,
-            'status' => $this->status,
-            'url' => $this->url,
+            'checkout_id' => $this->checkoutId,
+            'permalink_url' => $this->permalinkUrl,
+            'currency' => $this->currency,
+            'line_items' => array_map(
+                static fn (OrderLineItem $lineItem): array => $lineItem->toArray(),
+                $this->lineItems,
+            ),
+            'totals' => array_map(
+                static fn (Total $total): array => $total->toArray(),
+                $this->totals,
+            ),
+            'fulfillment' => $this->fulfillment?->toArray(),
         ]);
     }
 }

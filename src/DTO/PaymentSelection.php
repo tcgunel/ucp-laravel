@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tcgunel\Ucp\DTO;
 
 /**
- * The payment instruments submitted with a checkout `complete` request.
+ * The payment submitted with a checkout `complete` request: the chosen
+ * instruments and, when the AP2 Mandates extension is active, the agent's
+ * signed `checkout_mandate`.
  */
 final readonly class PaymentSelection
 {
@@ -14,10 +16,11 @@ final readonly class PaymentSelection
      */
     public function __construct(
         public array $instruments = [],
+        public ?string $checkoutMandate = null,
     ) {}
 
     public function isEmpty(): bool
     {
-        return $this->instruments === [];
+        return $this->instruments === [] && $this->checkoutMandate === null;
     }
 }

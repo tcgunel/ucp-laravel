@@ -65,6 +65,21 @@ final class CheckoutEndpointTest extends TestCase
             ->assertJsonPath('order.id', 'order_001');
     }
 
+    public function test_complete_with_an_ap2_mandate_echoes_it_back(): void
+    {
+        $this->postJson('/checkout-sessions/chk_001/complete', [
+            'payment' => [
+                'instruments' => [
+                    ['id' => 'pi_1', 'handler_id' => 'handler_1', 'type' => 'card'],
+                ],
+            ],
+            'ap2' => ['checkout_mandate' => 'eyJ.signed.checkout-mandate'],
+        ])
+            ->assertOk()
+            ->assertJsonPath('status', 'completed')
+            ->assertJsonPath('ap2.checkout_mandate', 'eyJ.signed.checkout-mandate');
+    }
+
     public function test_cancel_checkout_session(): void
     {
         $this->postJson('/checkout-sessions/chk_001/cancel')

@@ -20,21 +20,25 @@ discovery manifest, the capability endpoints, validation, and the response envel
 
 ## Capabilities
 
+The package implements the full UCP **`2026-04-08`** shopping capability surface over
+the REST binding:
+
 | Capability | UCP identifier | Status |
 |------------|----------------|--------|
-| Discovery manifest | `/.well-known/ucp` | ✅ Shipped |
-| Catalog — search / lookup / detail | `dev.ucp.shopping.catalog` | ✅ Shipped |
-| Cart | `dev.ucp.shopping.cart` | ✅ Shipped |
-| Checkout | `dev.ucp.shopping.checkout` | ✅ Shipped |
-| Discount | `dev.ucp.shopping.discount` | ✅ Shipped |
-| Fulfillment | `dev.ucp.shopping.fulfillment` | ✅ Shipped |
-| Order webhooks | `dev.ucp.shopping.order` | 🗺️ [Roadmap](docs/roadmap.md) |
-| Agent payments (AP2) | `dev.ucp.shopping.ap2_mandate` | 🗺️ [Roadmap](docs/roadmap.md) |
+| Discovery manifest | `/.well-known/ucp` | ✅ |
+| Catalog — search / lookup / detail | `dev.ucp.shopping.catalog` | ✅ |
+| Cart | `dev.ucp.shopping.cart` | ✅ |
+| Checkout | `dev.ucp.shopping.checkout` | ✅ |
+| Discount | `dev.ucp.shopping.discount` | ✅ |
+| Fulfillment | `dev.ucp.shopping.fulfillment` | ✅ |
+| Order — lookup + webhooks | `dev.ucp.shopping.order` | ✅ |
+| Identity Linking — OAuth 2.0 | `dev.ucp.common.identity_linking` | ✅ |
+| AP2 Mandates — agent payments | `dev.ucp.shopping.ap2_mandate` | ✅ |
 
-The package **never captures payment itself** — checkout completion is delegated to your
-`CheckoutProvider`, which can hand off to a hosted payment page (`continue_url`) or, once
-the AP2 extension lands, accept agent-authorized payments. It targets UCP specification
-version **`2026-04-08`**.
+Security-critical pieces stay in your application, behind contracts: the package
+**never captures payment**, **never implements an OAuth server**, and **never owns
+your signing keys**. Checkout completion, the OAuth `/oauth2/*` endpoints and the ES256
+crypto are delegated to provider contracts you implement.
 
 > **Spec note.** UCP is young and its schemas are still moving. This package mirrors the
 > `2026-04-08` revision; treat the JSON shapes as a faithful implementation, not a frozen
@@ -64,7 +68,7 @@ Publish the config file (optional — the package works with sensible defaults):
 php artisan vendor:publish --tag=ucp-config
 ```
 
-The service provider is auto-discovered. Out of the box the UCP routes are live; each
+The service provider is auto-discovered. The UCP routes are live immediately; each
 capability stays dormant — and unadvertised in the manifest — until you configure its
 provider.
 
@@ -142,64 +146,65 @@ Register it:
 'catalog_provider' => \App\Ucp\EloquentCatalogProvider::class,
 ```
 
-**Cart and checkout** work the same way — implement `CartProvider` and
-`CheckoutProvider`, register them under `cart_provider` / `checkout_provider`. See
-[docs/checkout-provider.md](docs/checkout-provider.md).
+Every other capability follows the same shape — implement a contract, register it under
+its config key. See the guides below.
 
 ## Endpoints
 
 | Method & path | Capability |
 |---------------|------------|
 | `GET /.well-known/ucp` | discovery manifest |
+| `GET /.well-known/oauth-authorization-server` · `/.well-known/oauth-protected-resource` | Identity Linking |
 | `POST /catalog/search` · `/catalog/lookup` · `/catalog/product` | Catalog |
 | `POST /carts` · `GET·PUT /carts/{id}` · `POST /carts/{id}/cancel` | Cart |
-| `POST /checkout-sessions` · `GET·PUT /checkout-sessions/{id}` | Checkout |
-| `POST /checkout-sessions/{id}/complete` · `/cancel` | Checkout |
+| `POST /checkout-sessions` · `GET·PUT /checkout-sessions/{id}` · `POST …/complete` · `…/cancel` | Checkout |
+| `GET /orders/{id}` | Order |
 
-Catalog requests reject malformed input with `422`. For cart and checkout, **business
-outcomes return `200` with a `messages[]` array** — the UCP convention — while only
-protocol-level problems use HTTP error statuses.
+Catalog requests reject malformed input with `422`. For cart, checkout and order,
+**business outcomes return `200` with a `messages[]` array** — the UCP convention —
+while only protocol-level problems use HTTP error statuses. Order-lifecycle updates are
+pushed to agents as signed webhooks.
 
 ## How it works
 
 ```
    AI shopping agent
           │
-          ├── GET /.well-known/ucp ──► ManifestController ──► ManifestBuilder
-          │                                                   (advertises only
-          │                                                    configured capabilities)
+          ├── GET /.well-known/ucp ──────────► ManifestController ──► ManifestBuilder
+          │                                    (advertises only configured capabilities)
           │
-          └── POST /catalog/* · /carts/* · /checkout-sessions/* ──► capability controller
-                                       (validate → DTO)              │
-                                                                     ▼
-                                              CatalogProvider · CartProvider · CheckoutProvider
-                                                              ← YOUR CODE (your DB / orders)
+          ├── GET /.well-known/oauth-* ───────► IdentityController ──► IdentityLinkProvider
+          │
+          └── POST /catalog · /carts · ───────► capability controller
+              /checkout-sessions · GET /orders        (validate → DTO)
+                                                       │
+                                                       ▼
+                              Catalog · Cart · Checkout · Order providers  ← YOUR CODE
 ```
 
 The package owns the protocol — routing, the manifest, request validation, the `ucp`
-response envelope, the JSON schema. Your application owns the data and the business
-logic, through small contracts. Controllers stay thin; DTOs are immutable; every
-capability is an interface — so a different product source or order backend is a
-drop-in replacement.
+response envelope, the JSON schema. Your application owns the data, the OAuth server and
+the crypto, through small contracts. Controllers stay thin; DTOs are immutable; every
+capability is an interface.
 
-## Configuration
+## Documentation
 
-`config/ucp.php` covers the spec version, the per-capability providers, route prefix /
-domain / middleware, manifest caching, advertised capabilities, payment handlers and
-signing keys. Every key is documented inline and in
-[docs/configuration.md](docs/configuration.md).
+| Guide | Contents |
+|-------|----------|
+| [Installation](docs/installation.md) | Composer setup, publishing, what gets registered |
+| [Configuration](docs/configuration.md) | Every `config/ucp.php` key |
+| [Catalog provider](docs/catalog-provider.md) | The catalog contract, the DTOs, money precision |
+| [Cart & checkout providers](docs/checkout-provider.md) | The session contracts, lifecycle, discounts, fulfilment, payment |
+| [Order, Identity & AP2](docs/order-and-identity.md) | Order webhooks, OAuth discovery, AP2 mandates |
+| [Multi-tenancy](docs/multi-tenancy.md) | Per-tenant manifests and capabilities |
+| [Manifest reference](docs/manifest-reference.md) | The `/.well-known/ucp` JSON structure |
+| [Roadmap](docs/roadmap.md) | What's next |
 
 ## Multi-tenancy
 
 The package is built for multi-tenant SaaS. Endpoint URLs in the manifest follow the
-request host, so per-tenant domains work with zero extra wiring. For a distinct catalog,
-cart, checkout and manifest per tenant, see [docs/multi-tenancy.md](docs/multi-tenancy.md).
-
-## The UCP-Agent middleware
-
-`Tcgunel\Ucp\Http\Middleware\UcpAgent` parses the `UCP-Agent` request header and exposes
-the calling agent's profile URL on the request. It is optional — add it to
-`ucp.route.middleware` when you want agent context for logging or analytics.
+request host, so per-tenant domains work with zero extra wiring. See
+[docs/multi-tenancy.md](docs/multi-tenancy.md).
 
 ## Testing
 
@@ -219,23 +224,6 @@ no host application is required.
 | [PHPUnit](https://phpunit.de) | `composer test` | — |
 
 `composer check` runs all three.
-
-## Roadmap
-
-Phase 3 — order lifecycle webhooks, OAuth 2.0 identity linking, and AP2 agent-authorized
-payments — is mapped out in [docs/roadmap.md](docs/roadmap.md).
-
-## Documentation
-
-| Guide | Contents |
-|-------|----------|
-| [Installation](docs/installation.md) | Composer setup, publishing, what gets registered |
-| [Configuration](docs/configuration.md) | Every `config/ucp.php` key |
-| [Catalog provider](docs/catalog-provider.md) | The catalog contract, the DTOs, money precision |
-| [Cart & checkout providers](docs/checkout-provider.md) | The session contracts, lifecycle, discounts, fulfilment, payment |
-| [Multi-tenancy](docs/multi-tenancy.md) | Per-tenant manifests and capabilities |
-| [Manifest reference](docs/manifest-reference.md) | The `/.well-known/ucp` JSON structure |
-| [Roadmap](docs/roadmap.md) | Phase 3 |
 
 ## Contributing
 

@@ -9,6 +9,9 @@ use Illuminate\Support\ServiceProvider;
 use Tcgunel\Ucp\Contracts\CartProvider;
 use Tcgunel\Ucp\Contracts\CatalogProvider;
 use Tcgunel\Ucp\Contracts\CheckoutProvider;
+use Tcgunel\Ucp\Contracts\IdentityLinkProvider;
+use Tcgunel\Ucp\Contracts\MessageSigner;
+use Tcgunel\Ucp\Contracts\OrderProvider;
 use Tcgunel\Ucp\Exceptions\UcpException;
 use Tcgunel\Ucp\Manifest\ManifestBuilder;
 
@@ -47,6 +50,36 @@ final class UcpServiceProvider extends ServiceProvider
 
             if (! is_string($class) || ! is_a($class, CheckoutProvider::class, true)) {
                 throw UcpException::invalidProvider('checkout_provider', CheckoutProvider::class, $class);
+            }
+
+            return $app->make($class);
+        });
+
+        $this->app->bind(OrderProvider::class, static function (Application $app): OrderProvider {
+            $class = config('ucp.order_provider');
+
+            if (! is_string($class) || ! is_a($class, OrderProvider::class, true)) {
+                throw UcpException::invalidProvider('order_provider', OrderProvider::class, $class);
+            }
+
+            return $app->make($class);
+        });
+
+        $this->app->bind(IdentityLinkProvider::class, static function (Application $app): IdentityLinkProvider {
+            $class = config('ucp.identity_provider');
+
+            if (! is_string($class) || ! is_a($class, IdentityLinkProvider::class, true)) {
+                throw UcpException::invalidProvider('identity_provider', IdentityLinkProvider::class, $class);
+            }
+
+            return $app->make($class);
+        });
+
+        $this->app->bind(MessageSigner::class, static function (Application $app): MessageSigner {
+            $class = config('ucp.message_signer');
+
+            if (! is_string($class) || ! is_a($class, MessageSigner::class, true)) {
+                throw UcpException::invalidProvider('message_signer', MessageSigner::class, $class);
             }
 
             return $app->make($class);

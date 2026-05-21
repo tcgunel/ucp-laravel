@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tcgunel\Ucp\Tests;
 
 use Tcgunel\Ucp\Contracts\CheckoutProvider;
+use Tcgunel\Ucp\DTO\Ap2;
 use Tcgunel\Ucp\DTO\CheckoutDraft;
 use Tcgunel\Ucp\DTO\CheckoutSession;
 use Tcgunel\Ucp\DTO\ItemRef;
@@ -46,7 +47,15 @@ final class FakeCheckoutProvider implements CheckoutProvider
         return $this->session(
             'chk_001',
             CheckoutStatus::Completed,
-            order: new Order('order_001', 'confirmed'),
+            order: new Order(
+                id: 'order_001',
+                checkoutId: 'chk_001',
+                permalinkUrl: 'https://example.com/orders/order_001',
+                currency: 'TRY',
+            ),
+            ap2: $payment->checkoutMandate !== null
+                ? new Ap2(merchantAuthorization: 'merchant.authorization.fake', checkoutMandate: $payment->checkoutMandate)
+                : null,
         );
     }
 
@@ -60,6 +69,7 @@ final class FakeCheckoutProvider implements CheckoutProvider
         CheckoutStatus $status,
         ?CheckoutDraft $draft = null,
         ?Order $order = null,
+        ?Ap2 $ap2 = null,
     ): CheckoutSession {
         $price = new Money(149_900, 'TRY');
         $quantity = $draft !== null && $draft->lineItems !== [] ? $draft->lineItems[0]->quantity : 1;
@@ -83,6 +93,7 @@ final class FakeCheckoutProvider implements CheckoutProvider
             ],
             links: [new SessionLink(SessionLink::TERMS_OF_SERVICE, 'https://example.com/terms')],
             order: $order,
+            ap2: $ap2,
         );
     }
 }

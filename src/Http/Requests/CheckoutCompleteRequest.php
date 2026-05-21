@@ -10,7 +10,8 @@ use Tcgunel\Ucp\DTO\PaymentSelection;
 
 /**
  * Validates `POST /checkout-sessions/{id}/complete`, mapping the submitted
- * payment instruments onto a {@see PaymentSelection}.
+ * payment instruments — and, under the AP2 extension, the signed
+ * `checkout_mandate` — onto a {@see PaymentSelection}.
  */
 final class CheckoutCompleteRequest extends UcpFormRequest
 {
@@ -29,12 +30,17 @@ final class CheckoutCompleteRequest extends UcpFormRequest
             'payment.instruments.*.billing_address' => ['nullable', 'array'],
             'payment.instruments.*.credential' => ['nullable', 'array'],
             'payment.instruments.*.display' => ['nullable', 'array'],
+            'ap2' => ['nullable', 'array'],
+            'ap2.checkout_mandate' => ['nullable', 'string'],
         ];
     }
 
     public function toPaymentSelection(): PaymentSelection
     {
-        return new PaymentSelection($this->instruments());
+        return new PaymentSelection(
+            instruments: $this->instruments(),
+            checkoutMandate: $this->stringOrNull('ap2.checkout_mandate'),
+        );
     }
 
     /**
